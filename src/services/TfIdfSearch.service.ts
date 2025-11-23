@@ -1,9 +1,6 @@
 import { Product, ProductStatus } from "../models/Products";
 import { Category } from "../models/Categories";
 
-// -------------------------------
-// Helper: Tokenizer
-// -------------------------------
 function tokenize(text: string): string[] {
   return text
     .toLowerCase()
@@ -12,9 +9,6 @@ function tokenize(text: string): string[] {
     .filter(Boolean);
 }
 
-// -------------------------------
-// Helper: Cosine Similarity
-// -------------------------------
 function cosineSimilarity(a: number[], b: number[]): number {
   let dot = 0,
     magA = 0,
@@ -30,14 +24,10 @@ function cosineSimilarity(a: number[], b: number[]): number {
   return dot / (Math.sqrt(magA) * Math.sqrt(magB));
 }
 
-// -------------------------------
-// TF-IDF Search Service
-// -------------------------------
 export class TfIdfSearchService {
   private vocabulary: string[] = [];
   private idf: Record<string, number> = {};
 
-  // Build vocabulary and idf
   private buildVocabulary(products: Product[]): void {
     const termDocumentCount: Record<string, number> = {};
     const vocabSet = new Set<string>();
@@ -60,14 +50,12 @@ export class TfIdfSearchService {
     });
   }
 
-  // Extract searchable text from Product
   private extractText(p: Product): string {
     const categories = p.category?.map((c) => c.name).join(" ") ?? "";
 
     return `${p.title} ${p.description} ${categories}`;
   }
 
-  // Convert product → TF-IDF vector
   private toTfIdfVector(text: string): number[] {
     const tokens = tokenize(text);
     const tf: Record<string, number> = {};
@@ -80,9 +68,6 @@ export class TfIdfSearchService {
     });
   }
 
-  // ----------------------------------------
-  // MAIN SEARCH FUNCTION
-  // ----------------------------------------
   async search(query: string, limit: number = 20) {
     const products = await Product.find({
       where: { status: ProductStatus.ACTIVE },
@@ -91,19 +76,15 @@ export class TfIdfSearchService {
 
     if (!products.length) return [];
 
-    // 1. Build vocabulary + IDF
     this.buildVocabulary(products);
 
-    // 2. Build TF-IDF vectors for all products
     const productVectors = products.map((p) => ({
       product: p,
       vector: this.toTfIdfVector(this.extractText(p)),
     }));
 
-    // 3. Convert query → vector
     const queryVector = this.toTfIdfVector(query);
 
-    // 4. Compute cosine similarity
     const results = productVectors
       .map((item) => ({
         product: item.product,

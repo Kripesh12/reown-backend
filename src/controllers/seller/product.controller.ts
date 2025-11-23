@@ -29,8 +29,6 @@ export const createProduct = async (
       status,
     } = req.body;
 
-    console.log("Helloooooooooooo");
-
     // if (await checkToxicity(title))
     //   throw new BadRequestException("Title contain inappropriate content");
 
@@ -40,7 +38,6 @@ export const createProduct = async (
     //   );
 
     const imageUrls = req?.cloudinaryImageUrl;
-    console.log("Helloooooooooooo");
 
     if (!Array.isArray(imageUrls) || imageUrls.length === 0)
       throw new BadRequestException("At least one product image is required");
@@ -202,6 +199,89 @@ export const deleteProduct = async (
     return res.status(200).json({
       success: true,
       message: "Product deleted successfully",
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateProduct = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    const { id } = req.params;
+    const {
+      title,
+      description,
+      price,
+      location,
+      condition,
+      latitude,
+      longitude,
+      category,
+      status,
+    } = req.body;
+
+    const sellerId = req?.user?.id;
+    if (!sellerId) throw new UnauthorizedException();
+
+    const existingProduct = await Product.findOne({
+      where: { id },
+      relations: ["seller", "category", "images"],
+    });
+
+    if (!existingProduct) throw new NotFoundException("Product not found");
+
+    if (existingProduct.seller.id !== sellerId) {
+      throw new UnauthorizedException("You can only edit your own products");
+    }
+
+    const categories = await Category.find({ where: { id: In(category) } });
+    if (categories.length !== category.length) {
+      throw new BadRequestException("One or more categories not found");
+    }
+
+    const newImageUrls = req?.cloudinaryImageUrl || [];
+    let imagesToKeep: ProductImage[] = [];
+
+    if (newImageUrls.length > 0) {
+      await ProductImage.delete({ product: { id } });
+
+      const newImages = await Promise.all(
+        newImageUrls.map((url: string, index: number) =>
+          ProductImage.create({
+            imageUrl: url,
+            sortOrder: index,
+            isPrimary: index === 0,
+            product: existingProduct,
+          }).save()
+        )
+      );
+      imagesToKeep = newImages;
+    } else {
+      imagesToKeep = existingProduct.images;
+    }
+
+    existingProduct.title = title;
+    existingProduct.description = description;
+    existingProduct.price = price;
+    existingProduct.location = location;
+    existingProduct.condition = condition;
+    existingProduct.latitude = latitude;
+    existingProduct.longitude = longitude;
+    existingProduct.status = status;
+    existingProduct.category = categories;
+    existingProduct.updatedAt = new Date();
+
+    const updatedProduct = await existingProduct.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Product updated successfully",
+      product: updatedProduct,
+      images: imagesToKeep,
     });
   } catch (error) {
     next(error);

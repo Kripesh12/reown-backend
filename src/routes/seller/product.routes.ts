@@ -6,9 +6,13 @@ import {
   getMyProducts,
   getProductById,
   listProducts,
+  updateProduct,
 } from "../../controllers/seller/product.controller";
 
-import { ProductCreateDto } from "../../dtos/seller/productCreate.dto";
+import {
+  ProductCreateDto,
+  ProductUpdateDto,
+} from "../../dtos/seller/productCreate.dto";
 
 import { validateDto } from "../../middlewares/validateDto.middleware";
 import { authenticateSeller } from "../../middlewares/auth.middleware";
@@ -27,6 +31,14 @@ productRoutes.post(
   cloudinaryUploadMiddleware,
   validateDto(ProductCreateDto),
   createProduct
+);
+productRoutes.patch(
+  "/:id",
+  authenticateSeller,
+  uploadImage,
+  cloudinaryUploadMiddleware,
+  validateDto(ProductUpdateDto),
+  updateProduct
 );
 productRoutes.delete("/:id", authenticateSeller, deleteProduct);
 

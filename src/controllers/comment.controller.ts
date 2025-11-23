@@ -1,7 +1,12 @@
 import { NextFunction, Request, Response } from "express";
 import { ProductComment } from "../models/ProductComment";
 import { Product } from "../models/Products";
-import { NotFoundException, UnauthorizedException } from "../utils";
+import {
+  BadRequestException,
+  checkToxicity,
+  NotFoundException,
+  UnauthorizedException,
+} from "../utils";
 import { IsNull } from "typeorm";
 
 export const getProductComments = async (
@@ -106,8 +111,10 @@ export const askQuestion = async (
   try {
     const { productId } = req.params;
     const { message } = req.body;
-    console.log("IDDDD: ", productId);
     const buyer = req.user;
+
+    if (await checkToxicity(message))
+      throw new BadRequestException("Message contain inappropriate content");
 
     const product = await Product.findOne({ where: { id: productId } });
     if (!product) throw new NotFoundException("Product not found");
